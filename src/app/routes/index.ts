@@ -3,6 +3,10 @@ import { AuthRoutes } from '../modules/auth/auth.route';
 import { CourseRoutes } from '../modules/course/course.route';
 import { StudentRoutes } from '../modules/student/student.route';
 import { AdminRoutes } from '../modules/admin/admin.route';
+import { PaymentRoutes } from '../modules/payment/payment.route';
+import { ChatRoutes } from '../modules/chat/chat.route';
+import { ReviewRoutes } from '../modules/review/review.route';
+import { CertificateRoutes } from '../modules/certificate/certificate.route';
 
 const router = Router();
 
@@ -22,6 +26,22 @@ const moduleRoutes = [
   {
     path: '/admin',
     route: AdminRoutes,
+  },
+  {
+    path: '/payment',
+    route: PaymentRoutes,
+  },
+  {
+    path: '/chat',
+    route: ChatRoutes,
+  },
+  {
+    path: '/reviews',
+    route: ReviewRoutes,
+  },
+  {
+    path: '/certificates',
+    route: CertificateRoutes,
   },
 ];
 

@@ -28,4 +28,9 @@ export default {
     google_client_secret: process.env.GOOGLE_CLIENT_SECRET,
     google_refresh_token: process.env.GOOGLE_REFRESH_TOKEN,
   },
+  stripe: {
+    secret_key: process.env.STRIPE_SECRET_KEY || '',
+    webhook_secret: process.env.STRIPE_WEBHOOK_SECRET || '',
+  },
 };
+

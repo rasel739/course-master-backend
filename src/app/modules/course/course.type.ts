@@ -40,6 +40,8 @@ export interface ICourse extends Document {
   };
   totalEnrollments: number;
   isPublished: boolean;
+  averageRating: number;
+  totalReviews: number;
   totalLessons?: number;
   totalDuration?: number;
   createdAt: Date;

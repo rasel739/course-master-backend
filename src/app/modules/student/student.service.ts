@@ -6,15 +6,17 @@ import User from '../auth/auth.model';
 import {
   ICompletedLesson,
   IEnrollment,
-  IEnrollmentPopulated,
   IMarkLessonCompleteInput,
   ISubmission,
   ISubmitAssignmentInput,
+  IAssignment,
+  IQuiz,
 } from '../../../types';
 import { Types } from 'mongoose';
 import Assignment from '../../../models/Assignment';
 import Quiz from '../../../models/Quiz';
 import { ISubmitQuizResponse } from './student.type';
+import { ICourse } from '../course/course.type';
 
 const enrollCourse = async (
   courseId: string,
@@ -89,10 +91,10 @@ const markLessonComplete = async (
   userId: string,
 ): Promise<{ progress: number; completedLessons: number }> => {
   const { enrollmentId, moduleId, lessonId } = payload;
-  const enrollment = (await Enrollment.findOne({
+  const enrollment = await Enrollment.findOne({
     _id: enrollmentId,
     user: userId,
-  }).populate('course')) as IEnrollmentPopulated | null;
+  }).populate('course');
 
   if (!enrollment) {
     throw new ApiError(httpStatus.NOT_FOUND, 'Enrollment not found');
@@ -113,7 +115,9 @@ const markLessonComplete = async (
       completedAt: new Date(),
     });
 
-    const totalLessons = enrollment.course.modules.reduce(
+    // Cast to ICourse since we populated the course
+    const course = enrollment.course as unknown as ICourse;
+    const totalLessons = course.modules.reduce(
       (sum, module) => sum + module.lessons.length,
       0,
     );
@@ -121,6 +125,12 @@ const markLessonComplete = async (
     enrollment.progress = Math.round(
       (enrollment.completedLessons.length / totalLessons) * 100,
     );
+
+    // Update lastAccessedAt timestamp
+    enrollment.lastAccessedAt = new Date();
+
+    // Save the updated enrollment to database
+    await enrollment.save();
   }
 
   return {
@@ -158,6 +168,9 @@ const submitAssignment = async (
     });
   }
 
+  // Save the assignment with the new/updated submission
+  await assignment.save();
+
   return {
     message: 'Assignment submitted successfully',
   };
@@ -191,10 +204,137 @@ const submitQuiz = async (
     attemptedAt: new Date(),
   });
 
+  // Save the quiz with the new attempt
+  await quiz.save();
+
   return {
     score,
     correctAnswers,
     totalQuestions: quiz.questions.length,
+  };
+};
+
+// Get assignments for a course the student is enrolled in
+const getAssignmentsByCourse = async (
+  courseId: string,
+  userId: string,
+): Promise<IAssignment[]> => {
+  // Verify student is enrolled in this course
+  const enrollment = await Enrollment.findOne({
+    user: userId,
+    course: courseId,
+  });
+
+  if (!enrollment) {
+    throw new ApiError(httpStatus.FORBIDDEN, 'You are not enrolled in this course');
+  }
+
+  const assignments = await Assignment.find({ course: courseId })
+    .select('_id title description module course createdAt')
+    .sort('-createdAt')
+    .lean();
+
+  // Add user's submission status to each assignment
+  const assignmentsWithStatus = await Promise.all(
+    assignments.map(async (assignment) => {
+      const fullAssignment = await Assignment.findById(assignment._id);
+      const userSubmission = fullAssignment?.submissions.find(
+        (sub) => sub.user.toString() === userId
+      );
+      return {
+        ...assignment,
+        hasSubmitted: !!userSubmission,
+        userSubmission: userSubmission || null,
+      };
+    })
+  );
+
+  return assignmentsWithStatus as unknown as IAssignment[];
+};
+
+// Get quizzes for a course the student is enrolled in
+const getQuizzesByCourse = async (
+  courseId: string,
+  userId: string,
+): Promise<IQuiz[]> => {
+  // Verify student is enrolled in this course
+  const enrollment = await Enrollment.findOne({
+    user: userId,
+    course: courseId,
+  });
+
+  if (!enrollment) {
+    throw new ApiError(httpStatus.FORBIDDEN, 'You are not enrolled in this course');
+  }
+
+  const quizzes = await Quiz.find({ course: courseId })
+    .select('_id title questions module course createdAt')
+    .sort('-createdAt')
+    .lean();
+
+  // Add user's attempt status to each quiz
+  const quizzesWithStatus = await Promise.all(
+    quizzes.map(async (quiz) => {
+      const fullQuiz = await Quiz.findById(quiz._id);
+      const userAttempts = fullQuiz?.attempts.filter(
+        (attempt) => attempt.user.toString() === userId
+      ) || [];
+      const bestAttempt = userAttempts.length > 0
+        ? userAttempts.reduce((best, current) =>
+          current.score > best.score ? current : best
+        )
+        : null;
+      return {
+        ...quiz,
+        questionCount: quiz.questions?.length || 0,
+        questions: undefined, // Don't expose answers
+        hasAttempted: userAttempts.length > 0,
+        attemptCount: userAttempts.length,
+        bestScore: bestAttempt?.score || null,
+      };
+    })
+  );
+
+  return quizzesWithStatus as unknown as IQuiz[];
+};
+
+// Get a specific quiz with questions for taking (without correct answers)
+const getQuizById = async (
+  quizId: string,
+  userId: string,
+): Promise<{
+  _id: string;
+  title: string;
+  questions: { question: string; options: string[] }[];
+  module: string;
+  course: string;
+}> => {
+  const quiz = await Quiz.findById(quizId);
+
+  if (!quiz) {
+    throw new ApiError(httpStatus.NOT_FOUND, 'Quiz not found');
+  }
+
+  // Verify student is enrolled in this course
+  const enrollment = await Enrollment.findOne({
+    user: userId,
+    course: quiz.course,
+  });
+
+  if (!enrollment) {
+    throw new ApiError(httpStatus.FORBIDDEN, 'You are not enrolled in this course');
+  }
+
+  // Return quiz with questions but without correct answers
+  return {
+    _id: quiz._id.toString(),
+    title: quiz.title,
+    questions: quiz.questions.map(q => ({
+      question: q.question,
+      options: q.options,
+    })),
+    module: quiz.module?.toString() || '',
+    course: quiz.course.toString(),
   };
 };
 
@@ -205,4 +345,7 @@ export const StudentService = {
   markLessonComplete,
   submitAssignment,
   submitQuiz,
+  getAssignmentsByCourse,
+  getQuizzesByCourse,
+  getQuizById,
 };
