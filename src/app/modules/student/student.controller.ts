@@ -80,14 +80,53 @@ const submitAssignment = catchAsync(async (req: Request, res: Response) => {
 
 const submitQuiz = catchAsync(async (req: Request, res: Response) => {
   const quizId = req.params.quizId as string;
-
   const { userId } = req.user as { userId: string };
+  const { answers } = req.body as { answers: number[] };
 
-  const result = await StudentService.submitQuiz(quizId, req.body, userId);
+  const result = await StudentService.submitQuiz(quizId, answers, userId);
 
   sendResponse<ISubmitQuizResponse>(res, {
     statusCode: httpStatus.OK,
     message: 'Quiz submitted successfully',
+    success: true,
+    data: result,
+  });
+});
+
+const getAssignmentsByCourse = catchAsync(async (req: Request, res: Response) => {
+  const courseId = req.params.courseId as string;
+  const { userId } = req.user as { userId: string };
+
+  const result = await StudentService.getAssignmentsByCourse(courseId, userId);
+
+  sendResponse(res, {
+    statusCode: httpStatus.OK,
+    success: true,
+    data: result,
+  });
+});
+
+const getQuizzesByCourse = catchAsync(async (req: Request, res: Response) => {
+  const courseId = req.params.courseId as string;
+  const { userId } = req.user as { userId: string };
+
+  const result = await StudentService.getQuizzesByCourse(courseId, userId);
+
+  sendResponse(res, {
+    statusCode: httpStatus.OK,
+    success: true,
+    data: result,
+  });
+});
+
+const getQuizById = catchAsync(async (req: Request, res: Response) => {
+  const quizId = req.params.quizId as string;
+  const { userId } = req.user as { userId: string };
+
+  const result = await StudentService.getQuizById(quizId, userId);
+
+  sendResponse(res, {
+    statusCode: httpStatus.OK,
     success: true,
     data: result,
   });
@@ -100,4 +139,7 @@ export const StudentController = {
   markLessonComplete,
   submitAssignment,
   submitQuiz,
+  getAssignmentsByCourse,
+  getQuizzesByCourse,
+  getQuizById,
 };

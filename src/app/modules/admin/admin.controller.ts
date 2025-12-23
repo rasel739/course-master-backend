@@ -277,6 +277,28 @@ const reorderLessons = catchAsync(async (req: Request, res: Response) => {
   });
 });
 
+const getAssignmentsByCourse = catchAsync(async (req: Request, res: Response) => {
+  const courseId = req.params.courseId as string;
+  const result = await AdminService.getAssignmentsByCourse(courseId);
+
+  sendResponse<IAssignment[]>(res, {
+    statusCode: httpStatus.OK,
+    success: true,
+    data: result,
+  });
+});
+
+const getQuizzesByCourse = catchAsync(async (req: Request, res: Response) => {
+  const courseId = req.params.courseId as string;
+  const result = await AdminService.getQuizzesByCourse(courseId);
+
+  sendResponse<IQuiz[]>(res, {
+    statusCode: httpStatus.OK,
+    success: true,
+    data: result,
+  });
+});
+
 export const AdminController = {
   createCourse,
   updateCourse,
@@ -300,5 +322,7 @@ export const AdminController = {
   updateLesson,
   deleteLesson,
   reorderLessons,
-};
 
+  getAssignmentsByCourse,
+  getQuizzesByCourse,
+};

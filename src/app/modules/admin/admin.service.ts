@@ -563,6 +563,42 @@ const reorderLessons = async (
   return course;
 };
 
+// Get assignments for a specific course
+const getAssignmentsByCourse = async (
+  courseId: string,
+): Promise<IAssignment[]> => {
+  const course = await Course.findById(courseId);
+
+  if (!course) {
+    throw new ApiError(httpStatus.NOT_FOUND, 'Course not found');
+  }
+
+  const assignments = await Assignment.find({ course: courseId })
+    .populate('submissions.user', 'name email')
+    .sort('-createdAt')
+    .lean();
+
+  return assignments;
+};
+
+// Get quizzes for a specific course
+const getQuizzesByCourse = async (
+  courseId: string,
+): Promise<IQuiz[]> => {
+  const course = await Course.findById(courseId);
+
+  if (!course) {
+    throw new ApiError(httpStatus.NOT_FOUND, 'Course not found');
+  }
+
+  const quizzes = await Quiz.find({ course: courseId })
+    .populate('attempts.user', 'name email')
+    .sort('-createdAt')
+    .lean();
+
+  return quizzes;
+};
+
 export const AdminService = {
   createCourse,
   updateCourse,
@@ -584,5 +620,6 @@ export const AdminService = {
   updateLesson,
   deleteLesson,
   reorderLessons,
+  getAssignmentsByCourse,
+  getQuizzesByCourse,
 };
-

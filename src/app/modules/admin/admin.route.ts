@@ -86,10 +86,13 @@ router.post(
   AdminController.createQuiz,
 );
 
+// Course-specific assignments and quizzes
+router.get('/courses/:courseId/assignments', AdminController.getAssignmentsByCourse);
+router.get('/courses/:courseId/quizzes', AdminController.getQuizzesByCourse);
+
 router.get('/analytics', AdminController.getAnalytics);
 router.get('/assignments', AdminController.getAssignments);
 router.get('/quizzes', AdminController.getQuizzes);
 router.get('/enrollments', AdminController.getAllEnrollments);
 
 export const AdminRoutes = router;
-

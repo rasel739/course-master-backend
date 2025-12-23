@@ -13,7 +13,7 @@ import { connectRedis } from './config/redis';
 
 const app: Application = express();
 
-initEmailService();
+// initEmailService();
 
 connectRedis();
 

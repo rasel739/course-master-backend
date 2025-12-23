@@ -1,0 +1,68 @@
+services:
+  # Backend Application
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    container_name: course-master-backend
+    restart: unless-stopped
+    ports:
+      - "5000:5000"
+    environment:
+      - NODE_ENV=development
+      - PORT=5000
+      - DATABASE_URL=mongodb://mongodb:27017/course-master
+      - REDIS_URL=redis://redis:6379
+    volumes:
+      - .:/app
+      - /app/node_modules
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - course-master-network
+
+  # MongoDB Database
+  mongodb:
+    image: mongo:7
+    container_name: course-master-mongodb
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - course-master-network
+
+  # Redis Cache
+  redis:
+    image: redis:7-alpine
+    container_name: course-master-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - course-master-network
+
+networks:
+  course-master-network:
+    driver: bridge
+
+volumes:
+  mongodb_data:
+  redis_data:

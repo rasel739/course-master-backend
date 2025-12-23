@@ -80,3 +80,30 @@ export interface IQuiz extends Document {
 export interface IEnrollmentPopulated extends Omit<IEnrollment, 'course'> {
   course: ICourse;
 }
+
+export interface IReview {
+  _id: Types.ObjectId;
+  user: Types.ObjectId | IUser;
+  course: Types.ObjectId | ICourse;
+  rating: number;
+  content: string;
+  helpful: number;
+  notHelpful: number;
+  helpfulVoters: Types.ObjectId[];
+  notHelpfulVoters: Types.ObjectId[];
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface ICertificate {
+  _id: Types.ObjectId;
+  user: Types.ObjectId | IUser;
+  course: Types.ObjectId | ICourse;
+  enrollment: Types.ObjectId | IEnrollment;
+  certificateNumber: string;
+  issuedAt: Date;
+  courseTitleAtIssue: string;
+  studentNameAtIssue: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
