@@ -15,14 +15,12 @@ const createPaymentIntent = async (
     courseIds: string[],
     userId: string,
 ): Promise<IPaymentIntentResponse> => {
-    // Fetch courses and calculate total
     const courses = await Course.find({ _id: { $in: courseIds } }).lean();
 
     if (courses.length !== courseIds.length) {
         throw new ApiError(httpStatus.NOT_FOUND, 'One or more courses not found');
     }
 
-    // Check if user is already enrolled in any of these courses
     const existingEnrollments = await Enrollment.find({
         user: userId,
         course: { $in: courseIds },
@@ -39,17 +37,14 @@ const createPaymentIntent = async (
         );
     }
 
-    // Calculate total amount (Stripe expects amount in cents)
     const totalAmount = courses.reduce((sum, course) => sum + course.price, 0);
     const amountInCents = Math.round(totalAmount * 100);
 
-    // Get or create Stripe customer
     const user = await User.findById(userId);
     if (!user) {
         throw new ApiError(httpStatus.NOT_FOUND, 'User not found');
     }
 
-    // Create payment intent
     const paymentIntent = await stripe.paymentIntents.create({
         amount: amountInCents,
         currency: 'usd',
@@ -62,10 +57,8 @@ const createPaymentIntent = async (
         },
     });
 
-    // Convert string IDs to ObjectIds for MongoDB
     const courseObjectIds = courseIds.map(id => new Types.ObjectId(id));
 
-    // Create pending payment record
     await Payment.create({
         user: new Types.ObjectId(userId),
         courses: courseObjectIds,
@@ -112,7 +105,6 @@ const handleWebhook = async (
             break;
         }
         default:
-            // Unhandled event type
             break;
     }
 };
@@ -129,16 +121,13 @@ const handlePaymentSuccess = async (
         return;
     }
 
-    // Update payment status
     payment.status = 'succeeded';
     payment.paymentMethod = paymentIntent.payment_method as string;
     await payment.save();
 
-    // Get course IDs from metadata or payment record
     const courseIds = payment.courses.map(c => c.toString());
     const userId = payment.user.toString();
 
-    // Create enrollments for each course
     for (const courseId of courseIds) {
         const existingEnrollment = await Enrollment.findOne({
             user: userId,
@@ -151,12 +140,10 @@ const handlePaymentSuccess = async (
                 course: courseId,
             });
 
-            // Update course enrollment count
             await Course.findByIdAndUpdate(courseId, {
                 $inc: { totalEnrollments: 1 },
             });
 
-            // Update user's enrolled courses
             await User.findByIdAndUpdate(userId, {
                 $addToSet: { enrolledCourses: courseId },
             });
@@ -199,7 +186,6 @@ const verifyPaymentStatus = async (
         throw new ApiError(httpStatus.NOT_FOUND, 'Payment not found');
     }
 
-    // Check if enrollments were created
     const enrollments = await Enrollment.find({
         user: userId,
         course: { $in: payment.courses },

@@ -26,10 +26,8 @@ interface CallSignal {
     signal: RTCSessionDescriptionInit | RTCIceCandidateInit;
 }
 
-// Store connected users
 const connectedUsers: Map<string, SocketUser> = new Map();
 
-// Store active calls
 const activeCalls: Map<string, { callId: string; callerId: string; calleeId: string }> = new Map();
 
 export const initializeSocket = (server: Server): SocketServer => {
@@ -41,7 +39,6 @@ export const initializeSocket = (server: Server): SocketServer => {
         pingTimeout: 60000,
     });
 
-    // Authentication middleware
     io.use((socket, next) => {
         const token = socket.handshake.auth.token;
 
@@ -63,19 +60,15 @@ export const initializeSocket = (server: Server): SocketServer => {
         const userId = socket.data.userId;
         console.log(`User connected: ${userId}`);
 
-        // Store user connection
         connectedUsers.set(userId, {
             id: userId,
             socketId: socket.id,
         });
 
-        // Join personal room for direct notifications
         socket.join(`user:${userId}`);
 
-        // Handle joining a conversation room
         socket.on('join_conversation', async (conversationId: string) => {
             try {
-                // Verify user is part of this conversation
                 const conversation = await Conversation.findOne({
                     _id: conversationId,
                     participants: userId,
@@ -90,20 +83,17 @@ export const initializeSocket = (server: Server): SocketServer => {
             }
         });
 
-        // Handle leaving a conversation room
         socket.on('leave_conversation', (conversationId: string) => {
             socket.leave(`conversation:${conversationId}`);
             console.log(`User ${userId} left conversation ${conversationId}`);
         });
 
-        // Handle sending a message
         socket.on(
             'send_message',
             async (data: { conversationId: string; content: string }, callback) => {
                 try {
                     const { conversationId, content } = data;
 
-                    // Verify user is part of this conversation
                     const conversation = await Conversation.findOne({
                         _id: conversationId,
                         participants: userId,
@@ -113,27 +103,22 @@ export const initializeSocket = (server: Server): SocketServer => {
                         return callback({ error: 'Conversation not found' });
                     }
 
-                    // Create message
                     const message = await Message.create({
                         conversation: conversationId,
                         sender: userId,
                         content: content.trim(),
                     });
 
-                    // Update conversation's last message
                     conversation.lastMessage = message._id as mongoose.Types.ObjectId;
                     conversation.lastMessageAt = message.createdAt;
                     await conversation.save();
 
-                    // Populate sender info
                     const populatedMessage = await Message.findById(message._id)
                         .populate('sender', 'name avatar')
                         .lean();
 
-                    // Emit to all users in the conversation
                     io.to(`conversation:${conversationId}`).emit('new_message', populatedMessage);
 
-                    // Notify other participants who may not be in the room
                     conversation.participants.forEach((participantId) => {
                         if (participantId.toString() !== userId) {
                             io.to(`user:${participantId.toString()}`).emit('message_notification', {
@@ -151,7 +136,6 @@ export const initializeSocket = (server: Server): SocketServer => {
             },
         );
 
-        // Handle typing indicator
         socket.on('typing_start', (conversationId: string) => {
             socket.to(`conversation:${conversationId}`).emit('user_typing', {
                 conversationId,
@@ -166,7 +150,6 @@ export const initializeSocket = (server: Server): SocketServer => {
             });
         });
 
-        // Handle mark as read
         socket.on('mark_read', async (conversationId: string) => {
             try {
                 await Message.updateMany(
@@ -178,7 +161,6 @@ export const initializeSocket = (server: Server): SocketServer => {
                     { isRead: true },
                 );
 
-                // Notify other users that messages were read
                 socket.to(`conversation:${conversationId}`).emit('messages_read', {
                     conversationId,
                     readBy: userId,
@@ -188,14 +170,11 @@ export const initializeSocket = (server: Server): SocketServer => {
             }
         });
 
-        // ==================== WebRTC Call Signaling ====================
 
-        // Initiate a call
         socket.on('initiate_call', async (data: CallData, callback) => {
             try {
                 const { conversationId, calleeId, type } = data;
 
-                // Verify caller is part of conversation
                 const conversation = await Conversation.findOne({
                     _id: conversationId,
                     participants: { $all: [userId, calleeId] },
@@ -205,13 +184,11 @@ export const initializeSocket = (server: Server): SocketServer => {
                     return callback({ error: 'Invalid conversation' });
                 }
 
-                // Check if callee is online
                 const calleeSocket = connectedUsers.get(calleeId);
                 if (!calleeSocket) {
                     return callback({ error: 'User is offline' });
                 }
 
-                // Create call record
                 const call = await Call.create({
                     caller: userId,
                     callee: calleeId,
@@ -220,14 +197,12 @@ export const initializeSocket = (server: Server): SocketServer => {
                     status: 'ringing',
                 });
 
-                // Store active call
                 activeCalls.set(call._id.toString(), {
                     callId: call._id.toString(),
                     callerId: userId,
                     calleeId,
                 });
 
-                // Notify callee of incoming call
                 io.to(`user:${calleeId}`).emit('incoming_call', {
                     callId: call._id.toString(),
                     callerId: userId,
@@ -243,7 +218,6 @@ export const initializeSocket = (server: Server): SocketServer => {
             }
         });
 
-        // Accept a call
         socket.on('accept_call', async (callId: string, callback) => {
             try {
                 const call = await Call.findById(callId);
@@ -255,7 +229,6 @@ export const initializeSocket = (server: Server): SocketServer => {
                 call.startedAt = new Date();
                 await call.save();
 
-                // Notify caller that call was accepted
                 io.to(`user:${call.caller.toString()}`).emit('call_accepted', {
                     callId,
                 });
@@ -267,7 +240,6 @@ export const initializeSocket = (server: Server): SocketServer => {
             }
         });
 
-        // Reject a call
         socket.on('reject_call', async (callId: string, callback) => {
             try {
                 const call = await Call.findById(callId);
@@ -279,10 +251,8 @@ export const initializeSocket = (server: Server): SocketServer => {
                 call.endedAt = new Date();
                 await call.save();
 
-                // Remove from active calls
                 activeCalls.delete(callId);
 
-                // Notify caller that call was rejected
                 io.to(`user:${call.caller.toString()}`).emit('call_rejected', {
                     callId,
                 });
@@ -294,7 +264,6 @@ export const initializeSocket = (server: Server): SocketServer => {
             }
         });
 
-        // End a call
         socket.on('end_call', async (callId: string, callback) => {
             try {
                 const call = await Call.findById(callId);
@@ -306,16 +275,13 @@ export const initializeSocket = (server: Server): SocketServer => {
                 call.status = 'ended';
                 call.endedAt = endedAt;
 
-                // Calculate duration
                 if (call.startedAt) {
                     call.duration = Math.round((endedAt.getTime() - call.startedAt.getTime()) / 1000);
                 }
                 await call.save();
 
-                // Remove from active calls
                 activeCalls.delete(callId);
 
-                // Determine who to notify
                 const otherUserId =
                     call.caller.toString() === userId
                         ? call.callee.toString()
@@ -333,7 +299,6 @@ export const initializeSocket = (server: Server): SocketServer => {
             }
         });
 
-        // WebRTC SDP Offer
         socket.on('call_offer', async (data: CallSignal) => {
             try {
                 const activeCall = activeCalls.get(data.callId);
@@ -351,7 +316,6 @@ export const initializeSocket = (server: Server): SocketServer => {
             }
         });
 
-        // WebRTC SDP Answer
         socket.on('call_answer', async (data: CallSignal) => {
             try {
                 const activeCall = activeCalls.get(data.callId);
@@ -369,7 +333,6 @@ export const initializeSocket = (server: Server): SocketServer => {
             }
         });
 
-        // WebRTC ICE Candidate
         socket.on('ice_candidate', async (data: CallSignal) => {
             try {
                 const activeCall = activeCalls.get(data.callId);
@@ -387,12 +350,10 @@ export const initializeSocket = (server: Server): SocketServer => {
             }
         });
 
-        // Handle disconnect
         socket.on('disconnect', async () => {
             console.log(`User disconnected: ${userId}`);
             connectedUsers.delete(userId);
 
-            // End any active calls for this user
             for (const [callId, callData] of activeCalls.entries()) {
                 if (callData.callerId === userId || callData.calleeId === userId) {
                     try {

@@ -4,19 +4,16 @@ import { Enrollment, Review } from '../../../models';
 import Course from '../../modules/course/course.model';
 import { Types } from 'mongoose';
 
-// Submit a review for a course
 const submitReview = async (
     courseId: string,
     userId: string,
     data: { rating: number; content: string },
 ) => {
-    // Verify course exists
     const course = await Course.findById(courseId);
     if (!course) {
         throw new ApiError(httpStatus.NOT_FOUND, 'Course not found');
     }
 
-    // Verify user is enrolled in this course
     const enrollment = await Enrollment.findOne({
         user: userId,
         course: courseId,
@@ -26,14 +23,12 @@ const submitReview = async (
         throw new ApiError(httpStatus.FORBIDDEN, 'You must be enrolled in this course to review it');
     }
 
-    // Check if user already reviewed this course
     const existingReview = await Review.findOne({
         user: userId,
         course: courseId,
     });
 
     if (existingReview) {
-        // Update existing review
         existingReview.rating = data.rating;
         existingReview.content = data.content;
         await existingReview.save();
@@ -41,7 +36,6 @@ const submitReview = async (
         return existingReview;
     }
 
-    // Create new review
     const review = await Review.create({
         user: new Types.ObjectId(userId),
         course: new Types.ObjectId(courseId),
@@ -53,7 +47,6 @@ const submitReview = async (
     return review;
 };
 
-// Get reviews for a course
 const getCourseReviews = async (
     courseId: string,
     page: number = 1,
@@ -71,14 +64,12 @@ const getCourseReviews = async (
     const totalReviews = await Review.countDocuments({ course: courseId });
     const totalPages = Math.ceil(totalReviews / limit);
 
-    // Calculate average rating
     const ratingAgg = await Review.aggregate([
         { $match: { course: new Types.ObjectId(courseId) } },
         { $group: { _id: null, avgRating: { $avg: '$rating' } } },
     ]);
     const averageRating = ratingAgg.length > 0 ? Math.round(ratingAgg[0].avgRating * 10) / 10 : 0;
 
-    // Get rating breakdown
     const breakdownAgg = await Review.aggregate([
         { $match: { course: new Types.ObjectId(courseId) } },
         { $group: { _id: '$rating', count: { $sum: 1 } } },
@@ -97,7 +88,6 @@ const getCourseReviews = async (
     };
 };
 
-// Vote on a review (helpful / not helpful)
 const voteReview = async (
     reviewId: string,
     userId: string,
@@ -109,7 +99,6 @@ const voteReview = async (
         throw new ApiError(httpStatus.NOT_FOUND, 'Review not found');
     }
 
-    // Check if user is the review author
     if (review.user.toString() === userId) {
         throw new ApiError(httpStatus.BAD_REQUEST, 'You cannot vote on your own review');
     }
@@ -120,11 +109,9 @@ const voteReview = async (
 
     if (voteType === 'helpful') {
         if (hasVotedHelpful) {
-            // Remove helpful vote
             review.helpfulVoters = review.helpfulVoters.filter((v) => !v.equals(userObjectId));
             review.helpful = Math.max(0, review.helpful - 1);
         } else {
-            // Add helpful vote, remove not helpful if exists
             if (hasVotedNotHelpful) {
                 review.notHelpfulVoters = review.notHelpfulVoters.filter((v) => !v.equals(userObjectId));
                 review.notHelpful = Math.max(0, review.notHelpful - 1);
@@ -134,11 +121,9 @@ const voteReview = async (
         }
     } else {
         if (hasVotedNotHelpful) {
-            // Remove not helpful vote
             review.notHelpfulVoters = review.notHelpfulVoters.filter((v) => !v.equals(userObjectId));
             review.notHelpful = Math.max(0, review.notHelpful - 1);
         } else {
-            // Add not helpful vote, remove helpful if exists
             if (hasVotedHelpful) {
                 review.helpfulVoters = review.helpfulVoters.filter((v) => !v.equals(userObjectId));
                 review.helpful = Math.max(0, review.helpful - 1);
@@ -152,7 +137,6 @@ const voteReview = async (
     return review;
 };
 
-// Delete a review (admin or review author)
 const deleteReview = async (
     reviewId: string,
     userId: string,
@@ -164,7 +148,6 @@ const deleteReview = async (
         throw new ApiError(httpStatus.NOT_FOUND, 'Review not found');
     }
 
-    // Only allow deletion by review author or admin
     if (!isAdmin && review.user.toString() !== userId) {
         throw new ApiError(httpStatus.FORBIDDEN, 'You can only delete your own reviews');
     }
@@ -174,7 +157,6 @@ const deleteReview = async (
     await updateCourseRating(courseId);
 };
 
-// Helper function to update course average rating
 const updateCourseRating = async (courseId: string): Promise<void> => {
     const ratingAgg = await Review.aggregate([
         { $match: { course: new Types.ObjectId(courseId) } },

@@ -5,7 +5,6 @@ import Course from '../../modules/course/course.model';
 import User from '../../modules/auth/auth.model';
 import { Types } from 'mongoose';
 
-// Get user's certificates
 const getUserCertificates = async (userId: string) => {
     const certificates = await Certificate.find({ user: userId })
         .populate('course', 'title thumbnail category')
@@ -15,7 +14,6 @@ const getUserCertificates = async (userId: string) => {
     return certificates;
 };
 
-// Get certificate by ID
 const getCertificateById = async (
     certificateId: string,
     userId: string,
@@ -29,7 +27,6 @@ const getCertificateById = async (
         throw new ApiError(httpStatus.NOT_FOUND, 'Certificate not found');
     }
 
-    // Only allow owner to view their certificate
     if (certificate.user._id.toString() !== userId) {
         throw new ApiError(httpStatus.FORBIDDEN, 'You can only view your own certificates');
     }
@@ -37,7 +34,6 @@ const getCertificateById = async (
     return certificate;
 };
 
-// Get certificate by certificate number (public verification)
 const verifyCertificate = async (certificateNumber: string) => {
     const certificate = await Certificate.findOne({ certificateNumber })
         .populate('user', 'name')
@@ -54,7 +50,6 @@ const verifyCertificate = async (certificateNumber: string) => {
     };
 };
 
-// Generate certificate for completed course
 const generateCertificate = async (
     enrollmentId: string,
     userId: string,
@@ -78,7 +73,6 @@ const generateCertificate = async (
         );
     }
 
-    // Check if certificate already exists
     const existingCertificate = await Certificate.findOne({
         user: userId,
         course: enrollment.course._id,
@@ -88,7 +82,6 @@ const generateCertificate = async (
         return existingCertificate;
     }
 
-    // Get course and user details
     const course = await Course.findById(enrollment.course._id);
     const user = await User.findById(userId);
 
@@ -96,7 +89,6 @@ const generateCertificate = async (
         throw new ApiError(httpStatus.NOT_FOUND, 'Course or user not found');
     }
 
-    // Create certificate
     const certificate = await Certificate.create({
         user: new Types.ObjectId(userId),
         course: enrollment.course._id,
@@ -108,7 +100,6 @@ const generateCertificate = async (
     return certificate;
 };
 
-// Auto-generate certificate when course is completed
 const autoGenerateCertificate = async (enrollmentId: string) => {
     const enrollment = await Enrollment.findById(enrollmentId);
 
@@ -116,7 +107,6 @@ const autoGenerateCertificate = async (enrollmentId: string) => {
         return null;
     }
 
-    // Check if certificate already exists
     const existingCertificate = await Certificate.findOne({
         user: enrollment.user,
         course: enrollment.course,
@@ -126,7 +116,6 @@ const autoGenerateCertificate = async (enrollmentId: string) => {
         return existingCertificate;
     }
 
-    // Get course and user details
     const course = await Course.findById(enrollment.course);
     const user = await User.findById(enrollment.user);
 
@@ -134,7 +123,6 @@ const autoGenerateCertificate = async (enrollmentId: string) => {
         return null;
     }
 
-    // Create certificate
     const certificate = await Certificate.create({
         user: new Types.ObjectId(enrollment.user.toString()),
         course: new Types.ObjectId(enrollment.course.toString()),

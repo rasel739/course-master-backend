@@ -17,11 +17,9 @@ router.get(
 );
 router.post('/progress', StudentController.markLessonComplete);
 
-// Get assignments and quizzes for a course
 router.get('/courses/:courseId/assignments', StudentController.getAssignmentsByCourse);
 router.get('/courses/:courseId/quizzes', StudentController.getQuizzesByCourse);
 
-// Get quiz details for taking
 router.get('/quizzes/:quizId', StudentController.getQuizById);
 
 router.post(

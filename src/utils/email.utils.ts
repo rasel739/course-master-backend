@@ -1,4 +1,3 @@
-// src/utils/emailService.ts
 import nodemailer, { Transporter } from 'nodemailer';
 import { google } from 'googleapis';
 import config from '../config';
@@ -27,7 +26,6 @@ export const initEmailService = async () => {
 
     oAuth2Client.setCredentials({ refresh_token: google_refresh_token });
 
-    // Generate Access Token
     const accessToken = await oAuth2Client.getAccessToken();
 
     transporter = nodemailer.createTransport({

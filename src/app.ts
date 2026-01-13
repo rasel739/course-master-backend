@@ -13,7 +13,6 @@ import { connectRedis } from './config/redis';
 
 const app: Application = express();
 
-// initEmailService();
 
 connectRedis();
 
@@ -38,7 +37,6 @@ app.use(
   }),
 );
 
-// parsing middleware
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 app.use(cookieParser());
@@ -56,10 +54,8 @@ app.use(
   }),
 );
 app.use(sanitizeInputs);
-// import all routes
 app.use('/api/v1', routes);
 
-// helth check
 app.use('/helth', (_req: Request, res: Response) => {
   res.status(httpStatus.OK).json({
     success: true,
@@ -68,10 +64,8 @@ app.use('/helth', (_req: Request, res: Response) => {
   });
 });
 
-// global error handler
 app.use(globalErrorHandler);
 
-// handle not found routes
 app.use((req: Request, res: Response) => {
   return res.status(httpStatus.NOT_FOUND).json({
     success: false,

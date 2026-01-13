@@ -29,7 +29,6 @@ const sanitizeObject = (obj: Record<string, any>): void => {
   const sanitized = mongoSanitize.sanitize(obj);
   const cleaned = replaceCurliesDeep(sanitized);
 
-  // Mutate in place instead of reassigning
   for (const key of Object.keys(obj)) {
     delete obj[key];
   }
@@ -50,7 +49,6 @@ export const sanitizeInputs: RequestHandler = (
       sanitizeObject(req.params);
     }
 
-    // For Express 5, req.query is read-only, so we mutate its contents in place
     if (req.query && Object.keys(req.query).length > 0) {
       const sanitized = mongoSanitize.sanitize(req.query);
       const cleaned = replaceCurliesDeep(sanitized);

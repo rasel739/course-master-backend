@@ -5,5 +5,7 @@ import Message from './Message';
 import Call from './Call';
 import Review from './Review';
 import Certificate from './Certificate';
+import Category from './Category';
 
-export { Enrollment, Payment, Conversation, Message, Call, Review, Certificate };
+export { Enrollment, Payment, Conversation, Message, Call, Review, Certificate, Category };
+

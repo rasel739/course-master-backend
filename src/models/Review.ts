@@ -59,7 +59,6 @@ const reviewSchema = new Schema<IReview>(
     },
 );
 
-// Ensure one review per user per course
 reviewSchema.index({ user: 1, course: 1 }, { unique: true });
 reviewSchema.index({ course: 1, createdAt: -1 });
 

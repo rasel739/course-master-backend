@@ -40,7 +40,6 @@ const conversationSchema = new Schema<IConversation>(
   },
 );
 
-// Index for efficient queries
 conversationSchema.index({ participants: 1 });
 conversationSchema.index({ lastMessageAt: -1 });
 

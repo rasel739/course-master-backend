@@ -60,7 +60,6 @@ const callSchema = new Schema<ICall>(
     }
 );
 
-// Indexes for efficient queries
 callSchema.index({ caller: 1, createdAt: -1 });
 callSchema.index({ callee: 1, createdAt: -1 });
 callSchema.index({ conversation: 1 });

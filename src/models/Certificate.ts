@@ -12,7 +12,6 @@ export interface ICertificate extends Document {
     updatedAt: Date;
 }
 
-// Generate unique certificate number
 const generateCertificateNumber = (): string => {
     const prefix = 'CERT';
     const timestamp = Date.now().toString(36).toUpperCase();
@@ -60,7 +59,6 @@ const certificateSchema = new Schema<ICertificate>(
     },
 );
 
-// Ensure one certificate per user per course
 certificateSchema.index({ user: 1, course: 1 }, { unique: true });
 certificateSchema.index({ certificateNumber: 1 }, { unique: true });
 

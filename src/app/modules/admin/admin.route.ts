@@ -5,6 +5,8 @@ import validateRequest from '../../middlewares/validateRequest';
 import { CourseValidation } from '../course/course.validation';
 import { AdminController } from './admin.controller';
 import { AdminValidation } from './admin.validation';
+import { CategoryController } from '../category/category.controller';
+import { CategoryValidation } from '../category/category.validation';
 const router = Router();
 
 router.use(auth(ENUM_USER_ROLE.ADMIN));
@@ -86,7 +88,6 @@ router.post(
   AdminController.createQuiz,
 );
 
-// Course-specific assignments and quizzes
 router.get('/courses/:courseId/assignments', AdminController.getAssignmentsByCourse);
 router.get('/courses/:courseId/quizzes', AdminController.getQuizzesByCourse);
 
@@ -95,4 +96,17 @@ router.get('/assignments', AdminController.getAssignments);
 router.get('/quizzes', AdminController.getQuizzes);
 router.get('/enrollments', AdminController.getAllEnrollments);
 
+router.post(
+  '/categories',
+  validateRequest(CategoryValidation.createCategoryZodSchema),
+  CategoryController.createCategory,
+);
+router.put(
+  '/categories/:id',
+  validateRequest(CategoryValidation.updateCategoryZodSchema),
+  CategoryController.updateCategory,
+);
+router.delete('/categories/:id', CategoryController.deleteCategory);
+
 export const AdminRoutes = router;
+
