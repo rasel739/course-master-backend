@@ -16,36 +16,30 @@ const createConversation = async (
 ): Promise<IConversationWithDetails> => {
     const { participantId, courseId, initialMessage } = data;
 
-    // Validate participant exists and is a valid user
     const participant = await User.findById(participantId);
     if (!participant) {
         throw new ApiError(httpStatus.NOT_FOUND, 'Participant not found');
     }
 
-    // Prevent self-conversation
     if (userId === participantId) {
         throw new ApiError(httpStatus.BAD_REQUEST, 'Cannot start a conversation with yourself');
     }
 
-    // Check if conversation already exists between these users
     const existingConversation = await Conversation.findOne({
         participants: { $all: [userId, participantId] },
         ...(courseId && { course: courseId }),
     });
 
     if (existingConversation) {
-        // Return existing conversation with details
         return getConversationById(existingConversation._id.toString(), userId);
     }
 
-    // Create new conversation
     const conversation = new Conversation({
         participants: [userId, participantId],
         ...(courseId && { course: courseId }),
     });
     await conversation.save();
 
-    // If initial message provided, create it
     if (initialMessage) {
         const message = await Message.create({
             conversation: conversation._id,
@@ -53,7 +47,6 @@ const createConversation = async (
             content: initialMessage,
         });
 
-        // Update conversation with last message
         conversation.lastMessage = message._id as mongoose.Types.ObjectId;
         conversation.lastMessageAt = message.createdAt;
         await conversation.save();
@@ -72,7 +65,6 @@ const getConversations = async (userId: string): Promise<IConversationWithDetail
         .sort({ lastMessageAt: -1, createdAt: -1 })
         .lean();
 
-    // Add unread count for each conversation
     const conversationsWithUnread = await Promise.all(
         conversations.map(async (conv) => {
             const unreadCount = await Message.countDocuments({
@@ -126,7 +118,6 @@ const getMessages = async (
     page: number = 1,
     limit: number = 50,
 ): Promise<{ messages: IMessageWithSender[]; pagination: { currentPage: number; totalPages: number; totalMessages: number } }> => {
-    // Verify user is part of the conversation
     const conversation = await Conversation.findOne({
         _id: conversationId,
         participants: userId,
@@ -147,7 +138,6 @@ const getMessages = async (
         .limit(limit)
         .lean();
 
-    // Reverse to show oldest first in the batch
     messages.reverse();
 
     return {
@@ -165,7 +155,6 @@ const sendMessage = async (
     userId: string,
     data: ISendMessage,
 ): Promise<IMessageWithSender> => {
-    // Verify user is part of the conversation
     const conversation = await Conversation.findOne({
         _id: conversationId,
         participants: userId,
@@ -181,12 +170,10 @@ const sendMessage = async (
         content: data.content,
     });
 
-    // Update conversation's last message
     conversation.lastMessage = message._id as mongoose.Types.ObjectId;
     conversation.lastMessageAt = message.createdAt;
     await conversation.save();
 
-    // Populate and return
     const populatedMessage = await Message.findById(message._id)
         .populate('sender', 'name avatar')
         .lean();
@@ -201,7 +188,6 @@ const markMessageAsRead = async (messageId: string, userId: string): Promise<voi
         throw new ApiError(httpStatus.NOT_FOUND, 'Message not found');
     }
 
-    // Verify user is part of the conversation and is not the sender
     const conversation = await Conversation.findOne({
         _id: message.conversation,
         participants: userId,
@@ -211,7 +197,6 @@ const markMessageAsRead = async (messageId: string, userId: string): Promise<voi
         throw new ApiError(httpStatus.NOT_FOUND, 'Conversation not found');
     }
 
-    // Only mark as read if not the sender
     if (message.sender.toString() !== userId) {
         message.isRead = true;
         await message.save();
@@ -219,7 +204,6 @@ const markMessageAsRead = async (messageId: string, userId: string): Promise<voi
 };
 
 const markConversationAsRead = async (conversationId: string, userId: string): Promise<void> => {
-    // Verify user is part of the conversation
     const conversation = await Conversation.findOne({
         _id: conversationId,
         participants: userId,
@@ -229,7 +213,6 @@ const markConversationAsRead = async (conversationId: string, userId: string): P
         throw new ApiError(httpStatus.NOT_FOUND, 'Conversation not found');
     }
 
-    // Mark all messages from other users as read
     await Message.updateMany(
         {
             conversation: conversationId,
@@ -241,11 +224,9 @@ const markConversationAsRead = async (conversationId: string, userId: string): P
 };
 
 const getUnreadCount = async (userId: string): Promise<number> => {
-    // Get all conversations for the user
     const conversations = await Conversation.find({ participants: userId }).select('_id');
     const conversationIds = conversations.map((c) => c._id);
 
-    // Count unread messages in all conversations
     const unreadCount = await Message.countDocuments({
         conversation: { $in: conversationIds },
         sender: { $ne: userId },

@@ -563,7 +563,6 @@ const reorderLessons = async (
   return course;
 };
 
-// Get assignments for a specific course
 const getAssignmentsByCourse = async (
   courseId: string,
 ): Promise<IAssignment[]> => {
@@ -581,7 +580,6 @@ const getAssignmentsByCourse = async (
   return assignments;
 };
 
-// Get quizzes for a specific course
 const getQuizzesByCourse = async (
   courseId: string,
 ): Promise<IQuiz[]> => {

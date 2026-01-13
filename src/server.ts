@@ -3,18 +3,20 @@ import app from './app';
 import config from './config';
 import { connectDB } from './config/db';
 import { initializeSocket } from './utils/socket';
+import { CategoryService } from './app/modules/category/category.service';
 
-// Create HTTP server
 const httpServer = createServer(app);
 
-// Initialize Socket.io
 const io = initializeSocket(httpServer);
 
-// Export io for use in other modules if needed
 export { io };
 
 const server = httpServer.listen(config.port, async () => {
-  connectDB();
+  await connectDB();
+
+  await CategoryService.seedDefaultCategories();
+  console.log('Default categories seeded');
+
   console.log(`Application is running on port ${config.port}`);
   console.log('Socket.io server initialized');
 });
@@ -22,7 +24,6 @@ const server = httpServer.listen(config.port, async () => {
 const gracefulShutdown = () => {
   console.log('Received shutdown signal, closing server gracefully...');
 
-  // Close socket connections
   io.close(() => {
     console.log('Socket.io server closed');
   });

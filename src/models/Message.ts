@@ -39,7 +39,6 @@ const messageSchema = new Schema<IMessage>(
     },
 );
 
-// Indexes for efficient queries
 messageSchema.index({ conversation: 1, createdAt: -1 });
 messageSchema.index({ sender: 1 });
 messageSchema.index({ isRead: 1, sender: 1 });

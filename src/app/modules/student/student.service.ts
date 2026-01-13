@@ -115,7 +115,6 @@ const markLessonComplete = async (
       completedAt: new Date(),
     });
 
-    // Cast to ICourse since we populated the course
     const course = enrollment.course as unknown as ICourse;
     const totalLessons = course.modules.reduce(
       (sum, module) => sum + module.lessons.length,
@@ -126,10 +125,8 @@ const markLessonComplete = async (
       (enrollment.completedLessons.length / totalLessons) * 100,
     );
 
-    // Update lastAccessedAt timestamp
     enrollment.lastAccessedAt = new Date();
 
-    // Save the updated enrollment to database
     await enrollment.save();
   }
 
@@ -168,7 +165,6 @@ const submitAssignment = async (
     });
   }
 
-  // Save the assignment with the new/updated submission
   await assignment.save();
 
   return {
@@ -204,7 +200,6 @@ const submitQuiz = async (
     attemptedAt: new Date(),
   });
 
-  // Save the quiz with the new attempt
   await quiz.save();
 
   return {
@@ -214,12 +209,10 @@ const submitQuiz = async (
   };
 };
 
-// Get assignments for a course the student is enrolled in
 const getAssignmentsByCourse = async (
   courseId: string,
   userId: string,
 ): Promise<IAssignment[]> => {
-  // Verify student is enrolled in this course
   const enrollment = await Enrollment.findOne({
     user: userId,
     course: courseId,
@@ -234,7 +227,6 @@ const getAssignmentsByCourse = async (
     .sort('-createdAt')
     .lean();
 
-  // Add user's submission status to each assignment
   const assignmentsWithStatus = await Promise.all(
     assignments.map(async (assignment) => {
       const fullAssignment = await Assignment.findById(assignment._id);
@@ -252,12 +244,10 @@ const getAssignmentsByCourse = async (
   return assignmentsWithStatus as unknown as IAssignment[];
 };
 
-// Get quizzes for a course the student is enrolled in
 const getQuizzesByCourse = async (
   courseId: string,
   userId: string,
 ): Promise<IQuiz[]> => {
-  // Verify student is enrolled in this course
   const enrollment = await Enrollment.findOne({
     user: userId,
     course: courseId,
@@ -272,7 +262,6 @@ const getQuizzesByCourse = async (
     .sort('-createdAt')
     .lean();
 
-  // Add user's attempt status to each quiz
   const quizzesWithStatus = await Promise.all(
     quizzes.map(async (quiz) => {
       const fullQuiz = await Quiz.findById(quiz._id);
@@ -298,7 +287,6 @@ const getQuizzesByCourse = async (
   return quizzesWithStatus as unknown as IQuiz[];
 };
 
-// Get a specific quiz with questions for taking (without correct answers)
 const getQuizById = async (
   quizId: string,
   userId: string,
@@ -315,7 +303,6 @@ const getQuizById = async (
     throw new ApiError(httpStatus.NOT_FOUND, 'Quiz not found');
   }
 
-  // Verify student is enrolled in this course
   const enrollment = await Enrollment.findOne({
     user: userId,
     course: quiz.course,
@@ -325,7 +312,6 @@ const getQuizById = async (
     throw new ApiError(httpStatus.FORBIDDEN, 'You are not enrolled in this course');
   }
 
-  // Return quiz with questions but without correct answers
   return {
     _id: quiz._id.toString(),
     title: quiz.title,

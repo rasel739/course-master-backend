@@ -1,12 +1,6 @@
 import { Document, Types } from 'mongoose';
 
-type CourseCategoryType =
-  | 'Web Development'
-  | 'Mobile Development'
-  | 'Data Science'
-  | 'AI/ML'
-  | 'DevOps'
-  | 'Other';
+type CourseCategoryType = string;
 
 export interface ILesson {
   _id: Types.ObjectId;
